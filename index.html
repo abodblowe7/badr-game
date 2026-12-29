@@ -264,4 +264,557 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px 16px;
-    
+    }
+    .leaderboard-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .leaderboard h3 { margin: 0; font-size: 1rem; }
+    .leaderboard table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    .leaderboard th, .leaderboard td {
+      padding: 8px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+    .leaderboard tr:last-child td { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>⚔️ لعبة غزوة بدر الكبرى</h1>
+        <p>12 سؤالاً موزّعة على 3 جولات — مؤقت لكل سؤال، تسجيل فريق، ولوحة صدارة</p>
+      </div>
+      <div class="stats">
+        <div class="pill timer" id="timerPill">الوقت: <strong id="timer">00s</strong></div>
+        <div class="pill">النقاط: <strong id="score">0</strong></div>
+        <div class="pill">السؤال: <strong id="qCounter">1 / 12</strong></div>
+      </div>
+    </header>
+
+    <section class="team-bar" aria-label="تسجيل اسم الفريق">
+      <label for="teamInput">اسم الفريق / اللاعب:</label>
+      <input id="teamInput" type="text" placeholder="مثال: فريق السخنة أو نجوم بدر" maxlength="40" />
+      <button class="btn primary" id="saveTeamBtn" type="button">حفظ الاسم</button>
+      <span class="muted" id="teamStatus">الفريق الحالي: فريق بدر</span>
+    </section>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <main class="card" id="gameCard"></main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "badr_game_leaderboard_v1";
+
+    const QUESTIONS = [
+      // الجولة 1 (10 نقاط — 25 ثانية)
+      {
+        round: "الجولة 1: إحماء ومفاهيم أساسية",
+        level: "سهل",
+        points: 10,
+        seconds: 25,
+        type: "mcq",
+        q: "في أي عام هجري وقعت غزوة بدر الكبرى؟",
+        options: ["1 هـ", "2 هـ", "3 هـ", "5 هـ"],
+        answer: "2 هـ",
+        hint: "كانت بداية المواجهات الكبرى بعد الهجرة والاستقرار في المدينة.",
+        explain: "وقعت في العام الثاني من الهجرة وسُمّيت يوم الفرقان."
+      },
+      {
+        round: "الجولة 1: إحماء ومفاهيم أساسية",
+        level: "سهل",
+        points: 10,
+        seconds: 25,
+        type: "mcq",
+        q: "كم كان عدد جيش المسلمين التقريبي في غزوة بدر؟",
+        options: ["150", "314 (ويُقال 317)", "700", "1,300"],
+        answer: "314 (ويُقال 317)",
+        hint: "الرقم يزيد قليلاً عن ثلاثمائة.",
+        explain: "خرج الجيش ومعه نحو 70 بعيراً يتعاقبون عليها وفرسان."
+      },
+      {
+        round: "الجولة 1: إحماء ومفاهيم أساسية",
+        level: "سهل",
+        points: 10,
+        seconds: 25,
+        type: "mcq",
+        q: "كانت راية المهاجرين مع علي بن أبي طالب، وراية الأنصار مع سعد بن معاذ.",
+        options: ["صح", "خطأ"],
+        answer: "صح",
+        hint: "فكّر في قائد المهاجرين وشيخ الأوس من الأنصار.",
+        explain: "والراية الكبرى كانت مع مصعب بن عمير رضي الله عنهم."
+      },
+      {
+        round: "الجولة 1: إحماء ومفاهيم أساسية",
+        level: "سهل",
+        points: 10,
+        seconds: 25,
+        type: "mcq",
+        q: "من الصحابي الذي أشار على النبي ﷺ بالنزول عند أقرب/آخر بئر وعمل حوض للمسلمين؟",
+        options: ["الحباب بن المنذر", "عمار بن ياسر", "زيد بن حارثة", "بلال بن رباح"],
+        answer: "الحباب بن المنذر",
+        hint: "سأل أولاً: أهو منزل أنزلك الله إياه أم هي الحرب والمكيدة؟",
+        explain: "اشتهرت هذه الخطة في كتب التاريخ لتأمين الماء للمسلمين."
+      },
+
+      // الجولة 2 (20 نقطة — 40 ثانية)
+      {
+        round: "الجولة 2: تحليل وربط",
+        level: "متوسط",
+        points: 20,
+        seconds: 40,
+        type: "mcq",
+        q: "أرسل النبي ﷺ صحابيين من جهينة يتحسسان أخبار القافلة عند بدر؛ من هما؟",
+        options: ["أبو عبيدة ومعاذ", "عدي بن أبي الزغباء وبسبس بن عمرو", "طلحة والزبير", "خيثمة وابنه سعد"],
+        answer: "عدي بن أبي الزغباء وبسبس بن عمرو",
+        hint: "استدل أبو سفيان على وجودهما من نوى التمر في بعر بعيريهما.",
+        explain: "أدرك أبو سفيان أنهما من أهل يثرب فغيّر مسار القافلة نحو الساحل."
+      },
+      {
+        round: "الجولة 2: تحليل وربط",
+        level: "متوسط",
+        points: 20,
+        seconds: 40,
+        type: "text",
+        q: "من الشيخ القرشي الذي أقنع نحو 300 شخص بالعودة من الجحفة إلى مكة بعد نجاة القافلة؟",
+        accept: ["الأخنس بن شريق", "الاخنس بن شريق", "الأخنس", "الاخنس"],
+        answer: "الأخنس بن شريق الثقفي",
+        hint: "كان مطاعاً في بني زهرة، وعظُم شأنه بعد هزيمة قريش.",
+        explain: "بينما أصرّ أبو جهل على المضيّ نحو بدر."
+      },
+      {
+        round: "الجولة 2: تحليل وربط",
+        level: "متوسط",
+        points: 20,
+        seconds: 40,
+        type: "mcq",
+        q: "كيف استطاع النبي ﷺ تقدير عدد جيش قريش بدقة (900 إلى 1,000) من الأسيرين السقّائين؟",
+        options: ["بعدّ الخيام", "بسؤالهما عن عدد الجُزُر المنحورة يومياً", "بسؤال دليل الطريق", "برؤية الغبار فقط"],
+        answer: "بسؤالهما عن عدد الجُزُر المنحورة يومياً",
+        hint: "غيّر النبي ﷺ أسلوب الاستجواب من السؤال المباشر عن العدد إلى سؤال يومي عن الطعام.",
+        explain: "قالا إنها من 9 إلى 10 جزور يومياً، فحسبها النبي ﷺ بدقة."
+      },
+      {
+        round: "الجولة 2: تحليل وربط",
+        level: "متوسط",
+        points: 20,
+        seconds: 40,
+        type: "mcq",
+        q: "كان موقف المقداد بن عمرو في الشورى أنهم لن يقولوا للنبي ﷺ كما قالت بنو إسرائيل لموسى، بل يقاتلون معه.",
+        options: ["صح", "خطأ"],
+        answer: "صح",
+        hint: "استشهد بمقولة «اذهب أنت وربك فقاتلا إنا ههنا قاعدون» لينفيها.",
+        explain: "تلاه سعد بن معاذ بتأكيد استعداد الأنصار التام للقتال."
+      },
+
+      // الجولة 3 (30 نقطة — 60 ثانية)
+      {
+        round: "الجولة 3: تحدّي القرار والسيناريو",
+        level: "صعب",
+        points: 30,
+        seconds: 60,
+        type: "text",
+        q: "بعد نجاة القافلة وسلوكها طريق الساحل، ما السبب الأبرز لقرار أبي جهل الاستمرار نحو بدر؟",
+        accept: ["الهيبة", "الغرور", "الكبر", "استعراض", "نحر", "القوة"],
+        answer: "فرض الهيبة والغرور (نحر الجزور وإظهار القوة لتهابه العرب)",
+        hint: "لم يكن دافع التجارة وحده؛ كان هناك استعراض قوة وكِبر أمام العرب.",
+        explain: "تحوّل خروج قريش من حماية مال إلى استعراض انتهى بهزيمة."
+      },
+      {
+        round: "الجولة 3: تحدّي القرار والسيناريو",
+        level: "صعب",
+        points: 30,
+        seconds: 60,
+        type: "mcq",
+        q: "من فرسان قريش الثلاثة الذين خرجوا للمبارزة، ومن قابلوهم من المسلمين؟",
+        options: [
+          "أبو جهل وأمية وعقبة × بلال وحمزة وعلي",
+          "عتبة وشيبة والوليد × حمزة وعلي وعبيدة بن الحارث",
+          "سهيل وحكيم وصفوان × سعد والمقداد وعوف",
+          "الأسود وطعيمة والنضر × أبو بكر وعمر وعثمان"
+        ],
+        answer: "عتبة وشيبة والوليد × حمزة وعلي وعبيدة بن الحارث",
+        hint: "اثنان من قريش أخوان والثالث ابن عتبة، ومن المسلمين ابن عم النبي ﷺ واثنان من أهله.",
+        explain: "قُتل الوليد وشيبة، وأُصيب عبيدة إصابة بليغة استُشهد على أثرها في العودة."
+      },
+      {
+        round: "الجولة 3: تحدّي القرار والسيناريو",
+        level: "صعب",
+        points: 30,
+        seconds: 60,
+        type: "text",
+        q: "كم استُشهد من المسلمين في بدر، وكم قُتل وأُسر من قريش؟",
+        accept: ["14", "70", "أربعة عشر", "سبعون"],
+        answer: "14 شهيداً من المسلمين؛ مقابل 70 قتيلاً و70 أسيراً من قريش",
+        hint: "الشهداء 14، والرقم في قريش متساوٍ بين القتلى والأسرى.",
+        explain: "دُفن معظم الشهداء في موقع المعركة وتُركت آثار الغزوة في ذاكرة الجزيرة."
+      },
+      {
+        round: "الجولة 3: تحدّي القرار والسيناريو",
+        level: "صعب",
+        points: 30,
+        seconds: 60,
+        type: "mcq",
+        q: "انقسم المسلمون بعد المعركة إلى 3 أقسام، فما الذي حسم الخلاف حول الغنائم؟",
+        options: [
+          "القرعة بين القادة",
+          "نزول سورة الأنفال وتحديد الخُمس للنبي ﷺ وتوزيع الباقي",
+          "تأجيل القسمة للعام التالي",
+          "تركها لأهل المدينة فقط"
+        ],
+        answer: "نزول سورة الأنفال وتحديد الخُمس للنبي ﷺ وتوزيع الباقي",
+        hint: "سورة قرآنية نزلت في شأن الأنفال وحددت القسمة.",
+        explain: "أنهى التشريع الخلاف وأعاد الانضباط للصف."
+      }
+    ];
+
+    const MAX_SCORE = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
+    let idx = 0;
+    let score = 0;
+    let correctCount = 0;
+    let hintsUsed = 0;
+    let answered = false;
+    let timeLeft = 0;
+    let timerId = null;
+    let teamName = "فريق بدر";
+    let scoreSavedForRun = false;
+
+    const card = document.getElementById("gameCard");
+    const scoreEl = document.getElementById("score");
+    const counterEl = document.getElementById("qCounter");
+    const progressEl = document.getElementById("progressBar");
+    const timerEl = document.getElementById("timer");
+    const timerPill = document.getElementById("timerPill");
+    const teamInput = document.getElementById("teamInput");
+    const teamStatus = document.getElementById("teamStatus");
+
+    function setTeamName(val) {
+      teamName = (val || "").trim() || "فريق بدر";
+      teamInput.value = teamName;
+      teamStatus.textContent = `الفريق الحالي: ${teamName}`;
+    }
+
+    document.getElementById("saveTeamBtn").addEventListener("click", () => {
+      setTeamName(teamInput.value);
+    });
+    teamInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") setTeamName(teamInput.value);
+    });
+
+    function normalize(str) {
+      return (str || "")
+        .toLowerCase()
+        .replace(/[إأآا]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .replace(/[^\u0600-\u06FF0-9a-zA-Z\s]/g, "")
+        .trim();
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function updateTimerUi() {
+      timerEl.textContent = `${timeLeft}s`;
+      timerPill.classList.remove("warn", "danger");
+      if (timeLeft <= 5) timerPill.classList.add("danger");
+      else if (timeLeft <= 10) timerPill.classList.add("warn");
+    }
+
+    function startTimer(seconds) {
+      stopTimer();
+      timeLeft = seconds;
+      updateTimerUi();
+      timerId = setInterval(() => {
+        timeLeft--;
+        updateTimerUi();
+        if (timeLeft <= 0) {
+          stopTimer();
+          handleTimeout(QUESTIONS[idx]);
+        }
+      }, 1000);
+    }
+
+    function renderQuestion() {
+      answered = false;
+      const item = QUESTIONS[idx];
+      scoreEl.textContent = score;
+      counterEl.textContent = `${idx + 1} / ${QUESTIONS.length}`;
+      progressEl.style.width = `${(idx / QUESTIONS.length) * 100}%`;
+
+      let inputHtml = "";
+      if (item.type === "mcq") {
+        inputHtml = `<div class="options">` + item.options.map(opt =>
+          `<button class="opt-btn" data-opt="${opt.replace(/"/g, "&quot;")}">${opt}</button>`
+        ).join("") + `</div>`;
+      } else {
+        inputHtml = `
+          <div class="text-answer-row">
+            <input id="textInput" type="text" placeholder="اكتب إجابتك هنا..." autocomplete="off" />
+            <button class="btn primary" id="checkTextBtn">تحقق</button>
+          </div>
+        `;
+      }
+
+      card.innerHTML = `
+        <div class="meta">
+          <span class="tag">${item.round}</span>
+          <span class="tag">المستوى: ${item.level}</span>
+          <span class="tag">${item.points} نقاط</span>
+          <span class="tag">⏱️ ${item.seconds} ثانية</span>
+        </div>
+        <h2 class="question">${idx + 1}. ${item.q}</h2>
+        ${inputHtml}
+        <div class="hint-box" id="hintBox">💡 <strong>تلميح:</strong> ${item.hint}</div>
+        <div class="feedback" id="feedbackBox"></div>
+        <div class="actions">
+          <button class="btn" id="hintBtn">إظهار التلميح</button>
+          <button class="btn primary" id="nextBtn" disabled>${idx === QUESTIONS.length - 1 ? "عرض النتيجة" : "السؤال التالي"}</button>
+        </div>
+      `;
+
+      document.getElementById("hintBtn").addEventListener("click", () => {
+        const hb = document.getElementById("hintBox");
+        if (hb.style.display !== "block") {
+          hb.style.display = "block";
+          hintsUsed++;
+        }
+      });
+
+      if (item.type === "mcq") {
+        card.querySelectorAll(".opt-btn").forEach(btn => {
+          btn.addEventListener("click", () => handleMcq(btn, item));
+        });
+      } else {
+        const checkBtn = document.getElementById("checkTextBtn");
+        const input = document.getElementById("textInput");
+        checkBtn.addEventListener("click", () => handleText(input.value, item));
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") handleText(input.value, item);
+        });
+      }
+
+      document.getElementById("nextBtn").addEventListener("click", () => {
+        idx++;
+        if (idx < QUESTIONS.length) renderQuestion();
+        else renderSummary();
+      });
+
+      startTimer(item.seconds);
+    }
+
+    function finishAnswer(isCorrect, item, timedOut = false) {
+      if (answered) return;
+      answered = true;
+      stopTimer();
+
+      if (isCorrect) {
+        score += item.points;
+        correctCount++;
+      }
+      scoreEl.textContent = score;
+
+      const fb = document.getElementById("feedbackBox");
+      fb.className = `feedback ${isCorrect ? "ok" : "bad"}`;
+      const heading = timedOut
+        ? "⏰ انتهى الوقت!"
+        : (isCorrect ? "✅ إجابة صحيحة!" : "❌ ليست دقيقة");
+
+      fb.innerHTML = `
+        <strong>${heading}</strong>
+        <div>الإجابة المعتمدة: <strong>${item.answer}</strong></div>
+        <div class="muted" style="margin-top:4px;">${item.explain}</div>
+      `;
+      document.getElementById("nextBtn").disabled = false;
+    }
+
+    function handleTimeout(item) {
+      if (answered) return;
+      card.querySelectorAll(".opt-btn").forEach(b => {
+        b.disabled = true;
+        if (b.dataset.opt === item.answer) b.classList.add("correct");
+      });
+      const textInput = document.getElementById("textInput");
+      const checkBtn = document.getElementById("checkTextBtn");
+      if (textInput) textInput.disabled = true;
+      if (checkBtn) checkBtn.disabled = true;
+      finishAnswer(false, item, true);
+    }
+
+    function handleMcq(btn, item) {
+      if (answered) return;
+      const chosen = btn.dataset.opt;
+      const isCorrect = chosen === item.answer;
+
+      card.querySelectorAll(".opt-btn").forEach(b => {
+        b.disabled = true;
+        if (b.dataset.opt === item.answer) b.classList.add("correct");
+        else if (b === btn && !isCorrect) b.classList.add("wrong");
+      });
+
+      finishAnswer(isCorrect, item);
+    }
+
+    function handleText(val, item) {
+      if (answered) return;
+      const norm = normalize(val);
+      const isCorrect = item.accept.some(k => norm.includes(normalize(k)));
+      document.getElementById("textInput").disabled = true;
+      document.getElementById("checkTextBtn").disabled = true;
+      finishAnswer(isCorrect, item);
+    }
+
+    function getLeaderboard() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveToLeaderboard(entry) {
+      const list = getLeaderboard();
+      list.push(entry);
+      list.sort((a, b) => b.score - a.score || b.correct - a.correct);
+      const top = list.slice(0, 50);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(top));
+      } catch (_) {}
+      return top;
+    }
+
+    function escapeCsv(val) {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    function exportLeaderboardCsv(board) {
+      if (!board.length) return;
+      const headers = ["الترتيب", "الفريق", "النقاط", "الحد الأقصى", "الإجابات الصحيحة", "التلميحات", "التاريخ"];
+      const rows = board.map((r, i) => [
+        i + 1,
+        r.team,
+        r.score,
+        MAX_SCORE,
+        `${r.correct}/${QUESTIONS.length}`,
+        r.hints ?? 0,
+        r.date || ""
+      ]);
+      const csvContent = "\uFEFF" + [headers, ...rows].map(row => row.map(escapeCsv).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `badr-game-results-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderSummary() {
+      stopTimer();
+      timerEl.textContent = "—";
+      progressEl.style.width = "100%";
+
+      setTeamName(teamInput.value);
+      const pct = Math.round((score / MAX_SCORE) * 100);
+      const rank =
+        pct >= 85 ? "ممتاز — متمكّن من تفاصيل الغزوة" :
+        pct >= 60 ? "جيد جداً — أساس قوي ويحتاج مراجعة بسيطة" :
+        "بداية طيبة — راجع الدفتر وأعد المحاولة";
+
+      if (!scoreSavedForRun) {
+        saveToLeaderboard({
+          team: teamName,
+          score,
+          correct: correctCount,
+          hints: hintsUsed,
+          date: new Date().toLocaleDateString("ar-JO")
+        });
+        scoreSavedForRun = true;
+      }
+
+      const board = getLeaderboard();
+      const rowsHtml = board.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.team}</td>
+          <td><strong>${r.score}</strong> / ${MAX_SCORE}</td>
+          <td>${r.correct}/${QUESTIONS.length}</td>
+        </tr>
+      `).join("");
+
+      const shareText = `نتيجة (${teamName}) في لعبة غزوة بدر الكبرى: ${score}/${MAX_SCORE} نقطة (${correctCount}/${QUESTIONS.length} إجابة صحيحة، تلميحات: ${hintsUsed}).`;
+
+      card.innerHTML = `
+        <div class="summary">
+          <h2>🏆 النتيجة النهائية — ${teamName}</h2>
+          <p class="muted">${rank}</p>
+          <div class="summary-grid">
+            <div class="stat-box"><div class="num">${score} / ${MAX_SCORE}</div><div class="muted">مجموع النقاط</div></div>
+            <div class="stat-box"><div class="num">${correctCount} / ${QUESTIONS.length}</div><div class="muted">إجابات صحيحة</div></div>
+            <div class="stat-box"><div class="num">${pct}%</div><div class="muted">النسبة</div></div>
+            <div class="stat-box"><div class="num">${hintsUsed}</div><div class="muted">تلميحات مستخدمة</div></div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="copyBtn">نسخ نتيجة المشاركة</button>
+            <button class="btn" id="exportCsvBtn">تصدير CSV</button>
+            <button class="btn" id="clearBoardBtn">مسح لوحة الصدارة</button>
+            <button class="btn primary" id="restartBtn">إعادة اللعب لفريق جديد</button>
+          </div>
+          <div class="hint-box" id="copiedMsg" style="margin-top:12px;">تم نسخ ملخص النتيجة للمشاركة.</div>
+          <div class="leaderboard">
+            <div class="leaderboard-head">
+              <h3>📊 لوحة الصدارة (على هذا الجهاز)</h3>
+              <button class="btn" id="exportCsvTableBtn" type="button">تحميل CSV</button>
+            </div>
+            <table>
+              <thead>
+                <tr><th>#</th><th>الفريق</th><th>النقاط</th><th>الصحيح</th></tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("copyBtn").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(shareText); } catch (_) {}
+        document.getElementById("copiedMsg").style.display = "block";
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", () => exportLeaderboardCsv(board));
+      document.getElementById("exportCsvTableBtn").addEventListener("click", () => exportLeaderboardCsv(board));
+
+      document.getElementById("clearBoardBtn").addEventListener("click", () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        renderSummary();
+      });
+
+      document.getElementById("restartBtn").addEventListener("click", () => {
+        idx = 0; score = 0; correctCount = 0; hintsUsed = 0; scoreSavedForRun = false;
+        renderQuestion();
+      });
+    }
+
+    renderQuestion();
+  </script>
+</body>
+</html>
